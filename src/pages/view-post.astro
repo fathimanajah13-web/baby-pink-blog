@@ -1,0 +1,227 @@
+---
+import { supabase } from '../lib/supabaseClient.js';
+
+
+const url = Astro.url;
+const postId = url.searchParams.get('id');
+
+
+let post = null;
+if (postId) {
+  const { data } = await supabase
+    .from('posts')
+    .select('*')
+    .eq('id', postId)
+    .single();
+  post = data;
+}
+
+
+let comments = [];
+if (postId) {
+  const { data } = await supabase
+    .from('comments')
+    .select('*, profiles(email)')
+    .eq('post_id', postId)
+    .order('created_at', { ascending: false });
+  comments = data || [];
+}
+---
+
+<head>
+<link rel="stylesheet" href="/src/styles/global.css" />
+<meta charset="UTF-8" />
+</head>
+
+<main style="max-width:800px;margin:2rem auto;padding:0 1rem;">
+  <a href="/" style="display:inline-block;margin-bottom:1rem;color:#d6336c;text-decoration:none;font-weight:bold;">← Back to Home</a>
+
+  {post ? (
+    <>
+      <!-- Post Content -->
+      <article style="background:#ffe4e6;padding:2rem;border-radius:16px;margin-bottom:2rem;">
+        <h1 style="color:#d6336c;margin:0 0 1rem 0;">{post.title}</h1>
+        <p style="white-space:pre-wrap;line-height:1.6;">{post.content}</p>
+        <p style="color:#6b7280;font-size:0.9rem;margin-top:1rem;">
+          Posted on {new Date(post.created_at).toLocaleDateString()}
+        </p>
+      </article>
+
+      <!-- Comments Section -->
+      <section style="background:#fff;padding:2rem;border-radius:16px;border:2px solid #ffe4e6;">
+        <h2 style="color:#d6336c;margin:0 0 1rem 0;">Comments ({comments.length})</h2>
+
+        <!-- Add Comment Form -->
+        <form id="commentForm" style="margin-bottom:2rem;display:none;">
+          <input type="hidden" id="postIdInput" value={postId} />
+          <textarea 
+            name="comment" 
+            placeholder="Write your comment..." 
+            rows="4" 
+            required 
+            style="width:100%;padding:0.7rem;border-radius:8px;border:1px solid #f5cce7;font-family:inherit;box-sizing:border-box;"
+          ></textarea>
+          <button type="submit" style="margin-top:0.5rem;padding:0.5rem 1rem;background:#d6336c;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:bold;">Post Comment</button>
+          <p id="commentMessage" style="color:#b91c1c;margin-top:0.5rem;"></p>
+        </form>
+
+        <div id="loginPrompt" style="text-align:center;padding:1rem;background:#f3f4f6;border-radius:8px;margin-bottom:2rem;">
+          <p style="margin:0 0 0.5rem 0;">Please <a href="/login" style="color:#d6336c;font-weight:bold;">login</a> to comment</p>
+        </div>
+
+        <!-- Comments List -->
+        <div id="commentsList">
+          {comments.map(comment => (
+            <div class="comment" style="padding:1rem;background:#f9fafb;border-radius:8px;margin-bottom:1rem;" data-comment-id={comment.id}>
+              <p style="margin:0 0 0.5rem 0;line-height:1.6;">{comment.content}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <p style="margin:0;color:#6b7280;font-size:0.85rem;">
+                  {comment.profiles?.email || 'Anonymous'} • {new Date(comment.created_at).toLocaleDateString()}
+                </p>
+                <button 
+                  class="delete-comment-btn" 
+                  data-id={comment.id}
+                  data-user-id={comment.user_id}
+                  style="display:none;background:#ef4444;color:white;padding:0.3rem 0.6rem;border-radius:6px;border:none;cursor:pointer;font-size:0.8rem;"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+          {comments.length === 0 && (
+            <p style="text-align:center;color:#6b7280;">No comments yet. Be the first to comment!</p>
+          )}
+        </div>
+      </section>
+    </>
+  ) : (
+    <div style="text-align:center;padding:3rem;">
+      <p style="color:#b91c1c;font-size:1.2rem;">Post not found</p>
+      <a href="/" style="background:#d6336c;color:white;padding:0.7rem 1.5rem;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:1rem;">Go Home</a>
+    </div>
+  )}
+</main>
+
+<script>
+  import { supabase } from '../lib/supabaseClient.js';
+  
+  const commentForm = document.getElementById('commentForm') as HTMLFormElement;
+  const loginPrompt = document.getElementById('loginPrompt') as HTMLDivElement;
+  const commentMessage = document.getElementById('commentMessage') as HTMLParagraphElement;
+  const commentsList = document.getElementById('commentsList') as HTMLDivElement;
+  const postIdInput = document.getElementById('postIdInput') as HTMLInputElement;
+
+ 
+  async function checkAuth() {
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (user && commentForm && loginPrompt) {
+      commentForm.style.display = 'block';
+      loginPrompt.style.display = 'none';
+      
+
+      const deleteButtons = document.querySelectorAll('.delete-comment-btn');
+      deleteButtons.forEach(btn => {
+        const commentUserId = (btn as HTMLElement).getAttribute('data-user-id');
+        if (commentUserId === user.id) {
+          (btn as HTMLElement).style.display = 'inline-block';
+        }
+      });
+    }
+  }
+
+
+  if (commentForm && commentMessage && postIdInput) {
+    commentForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const formData = new FormData(commentForm);
+      const content = formData.get('comment') as string;
+      const postId = parseInt(postIdInput.value);
+
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (!user) {
+        commentMessage.textContent = 'Please login to comment';
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase
+          .from('comments')
+          .insert([{ 
+            post_id: postId, 
+            user_id: user.id, 
+            content 
+          }])
+          .select('*, profiles(email)')
+          .single();
+
+        if (error) {
+          commentMessage.textContent = `Error: ${error.message}`;
+        } else {
+          commentMessage.textContent = 'Comment posted!';
+          commentForm.reset();
+          
+
+          if (data && commentsList) {
+            const commentDiv = document.createElement('div');
+            commentDiv.className = 'comment';
+            commentDiv.style.cssText = 'padding:1rem;background:#f9fafb;border-radius:8px;margin-bottom:1rem;';
+            commentDiv.innerHTML = `
+              <p style="margin:0 0 0.5rem 0;line-height:1.6;">${data.content}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <p style="margin:0;color:#6b7280;font-size:0.85rem;">
+                  ${data.profiles?.email || 'Anonymous'} • ${new Date(data.created_at).toLocaleDateString()}
+                </p>
+                <button 
+                  class="delete-comment-btn" 
+                  data-id="${data.id}"
+                  data-user-id="${user.id}"
+                  style="background:#ef4444;color:white;padding:0.3rem 0.6rem;border-radius:6px;border:none;cursor:pointer;font-size:0.8rem;"
+                >
+                  Delete
+                </button>
+              </div>
+            `;
+            commentsList.insertBefore(commentDiv, commentsList.firstChild);
+          }
+          
+          setTimeout(() => {
+            commentMessage.textContent = '';
+          }, 2000);
+        }
+      } catch (err) {
+        commentMessage.textContent = 'Something went wrong!';
+        console.error(err);
+      }
+    });
+  }
+
+
+  document.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    if (target.classList.contains('delete-comment-btn')) {
+      const commentId = target.getAttribute('data-id');
+      
+      if (confirm('Delete this comment?')) {
+        const { error } = await supabase
+          .from('comments')
+          .delete()
+          .eq('id', commentId);
+        
+        if (!error) {
+          const commentElement = target.closest('.comment');
+          if (commentElement) {
+            commentElement.remove();
+          }
+        } else {
+          alert('Error deleting comment');
+        }
+      }
+    }
+  });
+
+  checkAuth();
+</script>

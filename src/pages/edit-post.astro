@@ -1,0 +1,175 @@
+---
+const url = Astro.url;
+const postId = url.searchParams.get('id');
+---
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Post - Baby Pink Blog</title>
+</head>
+
+<main style="display:flex;justify-content:center;align-items:center;min-height:80vh;">
+  <div style="max-width:500px;width:100%;padding:0 1rem;">
+    <a href="/" style="display:inline-block;margin-bottom:1rem;color:#d6336c;text-decoration:none;font-weight:bold;">← Back to Home</a>
+    
+    <!-- Loading state -->
+    <div id="loadingState" style="text-align:center;background:#ffe4e6;padding:2rem;border-radius:16px;">
+      <p style="color:#d6336c;">Loading post...</p>
+    </div>
+
+    <!-- Error state -->
+    <div id="errorState" style="display:none;text-align:center;background:#ffe4e6;padding:2rem;border-radius:16px;">
+      <p style="color:#b91c1c;font-size:1.2rem;" id="errorMessage"></p>
+      <p style="color:#6b7280;margin:1rem 0;">Make sure you are logged in and have permission to edit this post</p>
+      <a href="/" style="background:#d6336c;color:white;padding:0.7rem 1.5rem;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:1rem;">Go Home</a>
+    </div>
+
+    <!-- Edit form -->
+    <form id="editForm" style="display:none;margin:0 auto;padding:2rem;background:#ffe4e6;border-radius:16px;">
+      <h2 style="color:#d6336c;text-align:center;">Edit Post</h2>
+      
+      <input type="hidden" name="id" id="postIdField" value={postId} />
+      <input type="text" name="title" id="titleField" placeholder="Post Title" required />
+      <textarea name="content" id="contentField" placeholder="Write your post here..." rows="6" required></textarea>
+
+      <div style="display:flex;gap:1rem;justify-content:center;">
+        <button type="submit" style="flex:1;">Update Post</button>
+        <a href="/" style="flex:1;background:#6b7280;color:white;padding:0.7rem;border-radius:10px;text-decoration:none;text-align:center;font-weight:bold;display:flex;align-items:center;justify-content:center;">Cancel</a>
+      </div>
+
+      <p id="editMessage" style="text-align:center;margin-top:1rem;color:#b91c1c;"></p>
+    </form>
+  </div>
+</main>
+
+<style>
+  input, textarea {
+    display: block;
+    width: 100%;
+    padding: 0.7rem;
+    margin: 1rem 0;
+    border-radius: 8px;
+    border: 1px solid #f5cce7;
+    font-family: inherit;
+    box-sizing: border-box;
+  }
+  
+  textarea {
+    resize: vertical;
+    min-height: 150px;
+  }
+  
+  button {
+    padding: 0.7rem 1.5rem;
+    background: #d6336c;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  
+  button:hover {
+    background: #b91c1c;
+  }
+</style>
+
+<script>
+  import { supabase } from '../lib/supabaseClient.js';
+  
+  const loadingState = document.getElementById('loadingState') as HTMLDivElement;
+  const errorState = document.getElementById('errorState') as HTMLDivElement;
+  const errorMessage = document.getElementById('errorMessage') as HTMLParagraphElement;
+  const editForm = document.getElementById('editForm') as HTMLFormElement;
+  const titleField = document.getElementById('titleField') as HTMLInputElement;
+  const contentField = document.getElementById('contentField') as HTMLTextAreaElement;
+  const editMessage = document.getElementById('editMessage') as HTMLParagraphElement;
+  const postIdField = document.getElementById('postIdField') as HTMLInputElement;
+
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const postId = urlParams.get('id');
+
+  async function loadPost() {
+    if (!postId) {
+      showError('No post ID provided');
+      return;
+    }
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      showError('Please login to edit posts');
+      return;
+    }
+
+    const { data: post, error } = await supabase
+      .from('posts')
+      .select('*')
+      .eq('id', postId)
+      .single();
+
+    if (error) {
+      showError(`Error loading post: ${error.message}`);
+      return;
+    }
+
+    if (!post) {
+      showError('Post not found');
+      return;
+    }
+
+    if (post.user_id !== user.id) {
+      showError('You do not have permission to edit this post');
+      return;
+    }
+
+    loadingState.style.display = 'none';
+    editForm.style.display = 'block';
+    titleField.value = post.title;
+    contentField.value = post.content;
+  }
+
+  function showError(message: string) {
+    loadingState.style.display = 'none';
+    errorState.style.display = 'block';
+    errorMessage.textContent = message;
+  }
+
+  if (editForm && editMessage) {
+    editForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const formData = new FormData(editForm);
+      const title = formData.get('title') as string;
+      const content = formData.get('content') as string;
+
+      if (!postId) {
+        editMessage.textContent = 'Error: No post ID found';
+        return;
+      }
+
+      try {
+        const { error } = await supabase
+          .from('posts')
+          .update({ title, content })
+          .eq('id', parseInt(postId));
+
+        if (error) {
+          editMessage.textContent = `Error: ${error.message}`;
+        } else {
+          editMessage.textContent = 'Post updated! Redirecting...';
+          editMessage.style.color = '#10b981';
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 1000);
+        }
+      } catch (err) {
+        editMessage.textContent = 'Something went wrong!';
+        console.error(err);
+      }
+    });
+  }
+
+  loadPost();
+</script>

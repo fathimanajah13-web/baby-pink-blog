@@ -1,0 +1,76 @@
+---
+---
+
+<head>
+<link rel="stylesheet" href="/src/styles/global.css" />
+<meta charset="UTF-8" />
+</head>
+
+<main style="display:flex;justify-content:center;align-items:center;min-height:80vh;">
+  <form id="loginForm" class="auth-form" style="background:#ffe4e6;padding:2rem;border-radius:16px;text-align:center;max-width:400px;width:100%;">
+    <h2 style="color:#d6336c;">Login</h2>
+
+    <input type="email" name="email" placeholder="Email" required />
+    <input type="password" name="password" placeholder="Password" required />
+
+    <button type="submit" class="primary">Login</button>
+    <p id="loginMessage" style="color:#b91c1c;margin-top:1rem;"></p>
+
+    <p style="margin-top:1rem;">
+      Don't have an account? <a href="/signup">Sign Up</a>
+    </p>
+  </form>
+</main>
+
+<style>
+  .auth-form input {
+    display: block;
+    width: 100%;
+    padding: 0.7rem;
+    margin: 1rem 0;
+    border-radius: 8px;
+    border: 1px solid #f5cce7;
+  }
+  
+  .auth-form button {
+    width: 100%;
+    padding: 0.7rem;
+    background: #d6336c;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  
+  .auth-form button:hover {
+    background: #b91c1c;
+  }
+</style>
+
+<script>
+  import { supabase } from '../lib/supabaseClient.js';
+  
+  const form = document.getElementById('loginForm') as HTMLFormElement;
+  const message = document.getElementById('loginMessage') as HTMLParagraphElement;
+
+  if (form && message) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const formData = new FormData(form);
+      const email = formData.get('email') as string;
+      const password = formData.get('password') as string;
+
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        message.textContent = error.message;
+      } else {
+        message.textContent = 'Login successful! 💗 Redirecting...';
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1000);
+      }
+    });
+  }
+</script>

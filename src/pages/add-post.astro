@@ -1,0 +1,102 @@
+---
+---
+
+<head>
+<link rel="stylesheet" href="/src/styles/global.css" />
+<meta charset="UTF-8" />
+</head>
+
+<form id="postForm">
+  <h2 style="color:#d6336c;">Add a New Post</h2>
+
+  <input type="text" name="title" placeholder="Post Title" required />
+  <textarea name="content" placeholder="Write your post here..." rows="6" required></textarea>
+
+  <button type="submit">Publish</button>
+
+  <p id="postMessage"></p>
+</form>
+
+<style>
+  form {
+    max-width: 500px;
+    margin: 3rem auto;
+    padding: 2rem;
+    background: #ffe4e6;
+    border-radius: 16px;
+    text-align: center;
+  }
+  
+  input, textarea {
+    display: block;
+    width: 90%;
+    padding: 0.7rem;
+    margin: 1rem auto;
+    border-radius: 8px;
+    border: 1px solid #f5cce7;
+    font-family: inherit;
+  }
+  
+  textarea {
+    resize: vertical;
+    min-height: 120px;
+  }
+  
+  button {
+    padding: 0.7rem 1.5rem;
+    background: #d6336c;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  
+  button:hover {
+    background: #b91c1c;
+  }
+  
+  #postMessage {
+    margin-top: 1rem;
+    color: #b91c1c;
+    font-weight: 500;
+  }
+</style>
+
+<script>
+  import { supabase } from '../lib/supabaseClient.js';
+  
+  const form = document.getElementById('postForm') as HTMLFormElement;
+  const message = document.getElementById('postMessage') as HTMLParagraphElement;
+
+  if (form && message) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      const formData = new FormData(form);
+      const title = formData.get('title') as string;
+      const content = formData.get('content') as string;
+
+      try {
+        const { error } = await supabase
+          .from('posts')
+          .insert([{ title, content }]);
+
+        if (error) {
+          message.textContent = `Error: ${error.message}`;
+        } else {
+          message.textContent = 'Post published! 💖';
+          form.reset();
+          
+          // Optionally redirect after success
+          setTimeout(() => {
+            window.location.href = '/';
+          }, 1500);
+        }
+      } catch (err) {
+        message.textContent = 'Something went wrong, try again!';
+        console.error(err);
+      }
+    });
+  }
+</script>

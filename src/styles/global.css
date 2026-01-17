@@ -1,0 +1,124 @@
+/* ---------- Body & Base Styles ---------- */
+body {
+  background-color: #ffe4e1; /* baby pink background */
+  font-family: Arial, sans-serif;
+  color: #333;
+  margin: 0;
+  padding: 0;
+}
+
+a {
+  color: #d6336c; /* darker pink links */
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+a:hover {
+  color: #b91c1c;
+}
+
+h1, h2, h3 {
+  font-family: 'Helvetica', sans-serif;
+  margin: 0;
+}
+
+/* ---------- Containers ---------- */
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+/* ---------- Login & Signup Form Styles ---------- */
+form.auth-form {
+  max-width: 400px;
+  margin: 3rem auto;
+  padding: 2rem;
+  background: #ffe4e6; /* slightly darker baby pink */
+  border-radius: 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column; /* stack items vertically */
+  gap: 1rem;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+}
+
+form.auth-form input {
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #f5cce7;
+  font-size: 1rem;
+}
+
+form.auth-form button {
+  padding: 0.7rem 1.5rem;
+  background: #d6336c;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background 0.2s;
+}
+
+form.auth-form button:hover {
+  background: #b91c1c;
+}
+
+form.auth-form p#signupMessage,
+form.auth-form p#loginMessage {
+  margin-top: 0.5rem;
+  color: #b91c1c;
+}
+
+/* ---------- Blog Posts ---------- */
+#posts ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 auto;
+  max-width: 700px;
+}
+
+#posts li {
+  background: #ffe4e6;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border-radius: 10px;
+}
+
+#posts li h3 {
+  margin: 0 0 0.5rem 0;
+  color: #b91c1c;
+}
+
+#posts li p {
+  margin: 0;
+  color: #333;
+  line-height: 1.4;
+}
+
+/* ---------- Buttons ---------- */
+button.primary {
+  background: #d6336c;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  padding: 0.7rem 1.5rem;
+  cursor: pointer;
+}
+
+button.primary:hover {
+  background: #b91c1c;
+}
+
+/* ---------- Responsive ---------- */
+@media screen and (max-width: 768px) {
+  main {
+    padding: 1rem;
+  }
+
+  form.auth-form {
+    margin: 2rem 1rem;
+  }
+}

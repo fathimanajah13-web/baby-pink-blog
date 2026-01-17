@@ -1,0 +1,227 @@
+---
+---
+
+<head>
+<link rel="stylesheet" href="/src/styles/global.css" />
+<meta charset="UTF-8" />
+</head>
+
+<main style="max-width:800px;margin:2rem auto;padding:0 1rem;">
+  <a href="/" style="display:inline-block;margin-bottom:1rem;color:#ff0059;text-decoration:none;font-weight:bold;"> Back to Home </a>
+
+  <div id="accountContent" style="display:none;">
+    <section style="background:#ffe4e6;padding:2rem;border-radius:16px;margin-bottom:2rem;">
+      <h2 style="color:#d6336c;margin:0 0 1rem 0;">Account Information</h2>
+      <div style="background:white;padding:1.5rem;border-radius:8px;">
+        <p style="margin:0 0 0.5rem 0;"><strong>Email:</strong> <span id="userEmail"></span></p>
+        <p style="margin:0;color:#6b7280;font-size:0.9rem;"><strong>User ID:</strong> <span id="userId"></span></p>
+      </div>
+    </section>
+
+    <section style="background:#ffe4e6;padding:2rem;border-radius:16px;margin-bottom:2rem;">
+      <h2 style="color:#d6336c;margin:0 0 1rem 0;">Change Password</h2>
+      <form id="passwordForm">
+        <input 
+          type="password" 
+          name="newPassword" 
+          placeholder="New Password (6+ characters)" 
+          required 
+          style="display:block;width:100%;padding:0.7rem;margin-bottom:1rem;border-radius:8px;border:1px solid #f5cce7;box-sizing:border-box;"
+        />
+        <button type="submit" style="padding:0.7rem 1.5rem;background:#d6336c;color:white;border:none;border-radius:10px;cursor:pointer;font-weight:bold;">Update Password</button>
+        <p id="passwordMessage" style="margin-top:0.5rem;color:#b91c1c;"></p>
+      </form>
+    </section>
+
+    <section style="background:#ffe4e6;padding:2rem;border-radius:16px;margin-bottom:2rem;">
+      <h2 style="color:#d6336c;margin:0 0 1rem 0;">My Posts</h2>
+      <div id="myPostsList">
+        <p style="text-align:center;color:#6b7280;">Loading...</p>
+      </div>
+    </section>
+
+    <section style="background:#ffe4e6;padding:2rem;border-radius:16px;margin-bottom:2rem;">
+      <h2 style="color:#d6336c;margin:0 0 1rem 0;">My Comments</h2>
+      <div id="myCommentsList">
+        <p style="text-align:center;color:#6b7280;">Loading...</p>
+      </div>
+    </section>
+
+    <section style="background:#fee2e2;padding:2rem;border-radius:16px;border:2px solid #ef4444;">
+      <h2 style="color:#dc2626;margin:0 0 1rem 0;">Danger Zone</h2>
+      <p style="margin-bottom:1rem;color:#6b7280;">Once you delete your account, there is no going back. This will delete all your posts and comments.</p>
+      <button id="deleteAccountBtn" style="padding:0.7rem 1.5rem;background:#ef4444;color:white;border:none;border-radius:10px;cursor:pointer;font-weight:bold;">Delete Account</button>
+    </section>
+  </div>
+
+  <div id="loginRequired" style="text-align:center;padding:3rem;">
+    <p style="color:#b91c1c;font-size:1.2rem;">Please login to view your account</p>
+    <a href="/login" style="background:#d6336c;color:white;padding:0.7rem 1.5rem;border-radius:10px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:1rem;">Go to Login</a>
+  </div>
+</main>
+
+<script>
+  import { supabase } from '../lib/supabaseClient.js';
+  
+  const accountContent = document.getElementById('accountContent') as HTMLDivElement;
+  const loginRequired = document.getElementById('loginRequired') as HTMLDivElement;
+  const userEmail = document.getElementById('userEmail') as HTMLSpanElement;
+  const userId = document.getElementById('userId') as HTMLSpanElement;
+  const passwordForm = document.getElementById('passwordForm') as HTMLFormElement;
+  const passwordMessage = document.getElementById('passwordMessage') as HTMLParagraphElement;
+  const myPostsList = document.getElementById('myPostsList') as HTMLDivElement;
+  const myCommentsList = document.getElementById('myCommentsList') as HTMLDivElement;
+  const deleteAccountBtn = document.getElementById('deleteAccountBtn') as HTMLButtonElement;
+
+  let currentUser: any = null;
+
+  async function loadUserData() {
+    const { data: { user } } = await supabase.auth.getUser();
+    
+    if (!user) {
+      if (loginRequired && accountContent) {
+        loginRequired.style.display = 'block';
+        accountContent.style.display = 'none';
+      }
+      return;
+    }
+
+    currentUser = user;
+
+    if (loginRequired && accountContent && userEmail && userId) {
+      loginRequired.style.display = 'none';
+      accountContent.style.display = 'block';
+      userEmail.textContent = user.email || 'N/A';
+      userId.textContent = user.id;
+    }
+
+    await loadUserPosts();
+    await loadUserComments();
+  }
+
+  async function loadUserPosts() {
+    if (!currentUser || !myPostsList) return;
+
+    const { data: posts, error } = await supabase
+      .from('posts')
+      .select('*')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      myPostsList.innerHTML = '<p style="color:#ef4444;">Error loading posts</p>';
+      return;
+    }
+
+    if (!posts || posts.length === 0) {
+      myPostsList.innerHTML = '<p style="text-align:center;color:#6b7280;">No posts yet</p>';
+      return;
+    }
+
+    myPostsList.innerHTML = posts.map(post => `
+      <div style="background:white;padding:1rem;border-radius:8px;margin-bottom:1rem;">
+        <h3 style="margin:0 0 0.5rem 0;color:#b91c1c;">${post.title}</h3>
+        <p style="margin:0 0 0.5rem 0;color:#6b7280;font-size:0.9rem;">${new Date(post.created_at).toLocaleDateString()}</p>
+        <div style="display:flex;gap:0.5rem;">
+          <a href="/edit-post?id=${post.id}" style="background:#3b82f6;color:white;padding:0.4rem 0.8rem;border-radius:6px;text-decoration:none;font-size:0.9rem;">Edit</a>
+          <button class="delete-post-btn" data-id="${post.id}" style="background:#ef4444;color:white;padding:0.4rem 0.8rem;border-radius:6px;border:none;cursor:pointer;font-size:0.9rem;">Delete</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function loadUserComments() {
+    if (!currentUser || !myCommentsList) return;
+
+    const { data: comments, error } = await supabase
+      .from('comments')
+      .select('*, posts(title)')
+      .eq('user_id', currentUser.id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      myCommentsList.innerHTML = '<p style="color:#ef4444;">Error loading comments</p>';
+      return;
+    }
+
+    if (!comments || comments.length === 0) {
+      myCommentsList.innerHTML = '<p style="text-align:center;color:#6b7280;">No comments yet</p>';
+      return;
+    }
+
+    myCommentsList.innerHTML = comments.map(comment => `
+      <div style="background:white;padding:1rem;border-radius:8px;margin-bottom:1rem;">
+        <p style="margin:0 0 0.5rem 0;">${comment.content}</p>
+        <p style="margin:0 0 0.5rem 0;color:#6b7280;font-size:0.85rem;">On: <strong>${comment.posts?.title || 'Deleted post'}</strong></p>
+        <p style="margin:0;color:#6b7280;font-size:0.85rem;">${new Date(comment.created_at).toLocaleDateString()}</p>
+      </div>
+    `).join('');
+  }
+
+  if (passwordForm && passwordMessage) {
+    passwordForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      
+      const formData = new FormData(passwordForm);
+      const newPassword = formData.get('newPassword') as string;
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+      if (error) {
+        passwordMessage.textContent = `Error: ${error.message}`;
+      } else {
+        passwordMessage.textContent = 'Password updated successfully!';
+        passwordMessage.style.color = '#10b981';
+        passwordForm.reset();
+        
+        setTimeout(() => {
+          passwordMessage.textContent = '';
+          passwordMessage.style.color = '#b91c1c';
+        }, 3000);
+      }
+    });
+  }
+
+  document.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    
+    if (target.classList.contains('delete-post-btn')) {
+      const postId = target.getAttribute('data-id');
+      
+      if (confirm('Delete this post? This will also delete all comments on it.')) {
+        const { error } = await supabase
+          .from('posts')
+          .delete()
+          .eq('id', postId);
+        
+        if (!error) {
+          await loadUserPosts();
+        } else {
+          alert('Error deleting post');
+        }
+      }
+    }
+  });
+
+  if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener('click', async () => {
+      const confirmation = prompt('Type "DELETE" to confirm account deletion:');
+      
+      if (confirmation === 'DELETE') {
+        if (!currentUser) return;
+        
+        await supabase.from('posts').delete().eq('user_id', currentUser.id);
+        await supabase.from('comments').delete().eq('user_id', currentUser.id);
+        
+        await supabase.auth.signOut();
+        
+        alert('Account deleted. You will be redirected to the home page.');
+        window.location.href = '/';
+      } else {
+        alert('Account deletion cancelled');
+      }
+    });
+  }
+
+  loadUserData();
+</script>
